@@ -1,0 +1,95 @@
+const express = require("express");
+const app = express();
+
+app.use(express.json());
+
+// Mock users
+const users = [
+  { id: 1, name: "Retail User", role: "retail" },
+  { id: 2, name: "B2B Partner", role: "b2b" }
+];
+
+// Mock products
+const products = [
+  {
+    id: 1,
+    oem: "OEM123",
+    name: "DPF Filter A",
+    brand: "BMW",
+    model: "X5",
+    retailPrice: 500,
+    b2bPrice: 400,
+    compatible: ["OEM124", "OEM125"]
+  },
+  {
+    id: 2,
+    oem: "OEM200",
+    name: "DPF Filter B",
+    brand: "Audi",
+    model: "A4",
+    retailPrice: 450,
+    b2bPrice: 350,
+    compatible: ["OEM201"]
+  }
+];
+
+// Middleware to simulate user role
+function getUser(req, res, next) {
+  const userId = parseInt(req.query.userId);
+  req.user = users.find(u => u.id === userId) || users[0];
+  next();
+}
+
+app.use(getUser);
+
+// Search endpoint
+app.get("/search", (req, res) => {
+  const { query } = req.query;
+
+  if (!query) {
+    return res.json({ message: "Provide a search query" });
+  }
+
+  const results = products.filter(p =>
+    p.oem.toLowerCase().includes(query.toLowerCase()) ||
+    p.name.toLowerCase().includes(query.toLowerCase()) ||
+    p.brand.toLowerCase().includes(query.toLowerCase()) ||
+    p.model.toLowerCase().includes(query.toLowerCase())
+  );
+
+  const formatted = results.map(p => ({
+    id: p.id,
+    oem: p.oem,
+    name: p.name,
+    brand: p.brand,
+    model: p.model,
+    price: req.user.role === "b2b" ? p.b2bPrice : p.retailPrice
+  }));
+
+  res.json(formatted);
+});
+
+// Simple AI suggestion logic
+app.get("/suggest/:oem", (req, res) => {
+  const product = products.find(p => p.oem === req.params.oem);
+
+  if (!product) {
+    return res.json({ message: "Product not found" });
+  }
+
+  const suggestions = products.filter(p =>
+    product.compatible.includes(p.oem)
+  );
+
+  res.json({
+    baseProduct: product.oem,
+    suggestions: suggestions.map(p => ({
+      oem: p.oem,
+      name: p.name
+    }))
+  });
+});
+
+app.listen(3000, () => {
+  console.log("Server running on port 3000");
+});
